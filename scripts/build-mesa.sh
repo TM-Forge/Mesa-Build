@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Build the pinned AMD-only Mesa 26.3.2 + libdrm + wayland-protocols release.
+set -euo pipefail
+
+OUT_DIR="${1:-dist}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="${TMOS_BUILD_ROOT:-${RUNNER_TEMP:-/tmp}/tmforge-mesa-build}"
+JOBS="${JOBS:-$(nproc)}"
+
+MESA_TAG="${MESA_TAG:-mesa-26.3.2}"
+MESA_COMMIT="${MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
+LIBDRM_VERSION="${LIBDRM_VERSION:-2.4.134}"
+LIBDRM_TAG="${LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
+WAYLAND_PROTOCOLS_VERSION="${WAYLAND_PROTOCOLS_VERSION:-1.49}"
+
+log() { printf 'build-mesa: %s\n' "$*" >&2; }
+die() { printf 'build-mesa: %s\n' "$*" >&2; exit 1; }
+
+NINJA_BIN="${NINJA:-ninja}"
+for tool in git make cc c++ meson "$NINJA_BIN" pkg-config; do
+  command -v "$tool" >/dev/null || die "required build tool missing: $tool"
+done
+mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd -- "$OUT_DIR" && pwd)"
+mkdir -p "$ROOT"
+
+clone_tag() {
+  local repo=$1 tag=$2 dest=$3
+  if [[ ! -d "$dest/.git" ]]; then
+    rm -rf -- "$dest"
+    git config --global --add safe.directory '*' 2>/dev/null || true
+    git clone --depth 1 --single-branch --branch "$tag" "$repo" "$dest"
+  fi
+  git -C "$dest" fetch --depth 1 origin "refs/tags/$tag" 2>/dev/null || true
+  git -C "$dest" checkout --force --detach "$(git -C "$dest" rev-parse "refs/tags/$tag" 2>/dev/null || printf HEAD)"
+}
+
+# --- libdrm ------------------------------------------------------------------
+LIBDRM_SRC="$ROOT/libdrm-src-$LIBDRM_VERSION"
+LIBDRM_BUILD="$ROOT/libdrm-build-$LIBDRM_VERSION"
+LIBDRM_STAGE="$ROOT/libdrm-stage-$LIBDRM_VERSION"
+clone_tag https://gitlab.freedesktop.org/mesa/drm.git "$LIBDRM_TAG" "$LIBDRM_SRC"
+log "building libdrm $LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_BUILD" "$LIBDRM_STAGE"
+meson setup "$LIBDRM_BUILD" "$LIBDRM_SRC" \
+  --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
+  -Dtests=false -Dinstall-test-programs=false -Dman-pages=disabled \
+  -Dvalgrind=disabled -Dcairo-tests=disabled -Dudev=false \
+  -Damdgpu=enabled -Dradeon=enabled -Dintel=disabled -Dnouveau=disabled \
+  -Dvmwgfx=disabled -Domap=disabled -Dexynos=disabled -Dfreedreno=disabled \
+  -Dtegra=disabled -Dvc4=disabled -Detnaviv=disabled
+"$NINJA_BIN" -C "$LIBDRM_BUILD" -j"$JOBS"
+DESTDIR="$LIBDRM_STAGE" meson install -C "$LIBDRM_BUILD"
+
+LIBDRM_SDK="$ROOT/libdrm-sdk-$LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_SDK"
+mkdir -p "$LIBDRM_SDK/usr/include" "$LIBDRM_SDK/usr/lib64/pkgconfig"
+cp -a "$LIBDRM_STAGE/usr/include/." "$LIBDRM_SDK/usr/include/"
+cp -a "$LIBDRM_STAGE/usr/lib64"/libdrm*.so* "$LIBDRM_SDK/usr/lib64/"
+for pc in "$LIBDRM_STAGE"/usr/lib64/pkgconfig/*.pc; do
+  [[ -e $pc ]] || continue
+  base="$(basename "$pc")"
+  cp -a "$pc" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
+  sed -i "s|^prefix=/usr$|prefix=$LIBDRM_SDK/usr|" "$LIBDRM_SDK/usr/lib64/pkgconfig/$base"
+done
+
+LIBDRM_PAYLOAD="$ROOT/libdrm-payload-$LIBDRM_VERSION"
+rm -rf -- "$LIBDRM_PAYLOAD"
+mkdir -p "$LIBDRM_PAYLOAD/usr/lib64"
+cp -a "$LIBDRM_STAGE/usr/lib64"/libdrm*.so* "$LIBDRM_PAYLOAD/usr/lib64/"
+
+# --- wayland-protocols -------------------------------------------------------
+WP_SRC="$ROOT/wayland-protocols-src-$WAYLAND_PROTOCOLS_VERSION"
+WP_BUILD="$ROOT/wayland-protocols-build-$WAYLAND_PROTOCOLS_VERSION"
+WP_STAGE="$ROOT/wayland-protocols-stage-$WAYLAND_PROTOCOLS_VERSION"
+clone_tag https://gitlab.freedesktop.org/wayland/wayland-protocols.git "$WAYLAND_PROTOCOLS_VERSION" "$WP_SRC"
+log "installing wayland-protocols $WAYLAND_PROTOCOLS_VERSION"
+rm -rf -- "$WP_BUILD" "$WP_STAGE"
+meson setup "$WP_BUILD" "$WP_SRC" \
+  --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
+  -Dtests=false
+DESTDIR="$WP_STAGE" meson install -C "$WP_BUILD"
+WP_SDK="$ROOT/wayland-protocols-sdk-$WAYLAND_PROTOCOLS_VERSION"
+rm -rf -- "$WP_SDK"
+mkdir -p "$WP_SDK/usr/share/pkgconfig"
+cp -a "$WP_STAGE/usr/share/wayland-protocols" "$WP_SDK/usr/share/"
+[[ -d "$WP_STAGE/usr/include/wayland-protocols" ]] && cp -a "$WP_STAGE/usr/include" "$WP_SDK/usr/"
+WP_PC="$WP_STAGE/usr/share/pkgconfig/wayland-protocols.pc"
+[[ -f "$WP_PC" ]] || WP_PC="$(find "$WP_STAGE/usr" -name wayland-protocols.pc -print -quit)"
+[[ -f "$WP_PC" ]] || die "wayland-protocols.pc was not installed"
+cp -a "$WP_PC" "$WP_SDK/usr/share/pkgconfig/wayland-protocols.pc"
+sed -i "s|^prefix=/usr$|prefix=$WP_SDK/usr|" "$WP_SDK/usr/share/pkgconfig/wayland-protocols.pc"
+WP_PC_DIR="$WP_SDK/usr/share/pkgconfig"
+
+# --- Mesa (AMD-only: radeonsi + RADV) ---------------------------------------
+MESA_SRC="$ROOT/mesa-src-$MESA_TAG"
+MESA_BUILD="$ROOT/mesa-build-$MESA_TAG"
+MESA_STAGE="$ROOT/mesa-stage-$MESA_TAG"
+clone_tag https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_TAG" "$MESA_SRC"
+log "building AMD-only Mesa $MESA_TAG"
+rm -rf -- "$MESA_BUILD" "$MESA_STAGE"
+MESA_OPTIONS=(
+  -Dgallium-drivers=radeonsi -Dvulkan-drivers=amd -Dvideo-codecs=all
+  -Dplatforms=wayland,x11 -Dglx=dri -Degl=enabled -Dglvnd=enabled -Dgbm=enabled
+  -Dgles1=enabled -Dgles2=enabled -Dshared-glapi=enabled -Dgallium-va=enabled
+  -Dllvm=enabled -Dbuild-tests=false '-Dtools=[]'
+)
+if grep -Eq "['\"]gallium-rusticl['\"]" "$MESA_SRC/meson.options" 2>/dev/null; then
+  MESA_OPTIONS+=(-Dgallium-rusticl=false)
+fi
+PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig:$WP_PC_DIR${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
+  meson setup "$MESA_BUILD" "$MESA_SRC" \
+  --prefix=/usr --libdir=lib64 --buildtype=release --wrap-mode=nodownload \
+  "${MESA_OPTIONS[@]}"
+"$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"
+DESTDIR="$MESA_STAGE" meson install -C "$MESA_BUILD"
+printf 'tag=%s\ncommit=%s\n' "$MESA_TAG" "$MESA_COMMIT" >"$ROOT/configuration.txt"
+
+# --- package release archive -------------------------------------------------
+NAME="mesa-linux-x64-$MESA_TAG"
+PKG="$OUT_DIR/$NAME"
+rm -rf -- "$PKG"
+mkdir -p "$PKG" "$PKG/libdrm/lib64"
+cp -a "$MESA_STAGE/usr" "$PKG/usr"
+cp -a "$ROOT/configuration.txt" "$PKG/configuration.txt"
+cp -a "$LIBDRM_PAYLOAD/usr/lib64"/libdrm*.so* "$PKG/libdrm/lib64/"
+for lib in /usr/lib/x86_64-linux-gnu/libLLVM-*.so*; do
+  [[ -e $lib || -L $lib ]] || continue
+  cp -a -- "$lib" "$PKG/usr/lib64/"
+done
+
+tar -C "$OUT_DIR" -czf "$OUT_DIR/$NAME.tar.gz" "$NAME"
+( cd "$OUT_DIR" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" )
+log "packed $OUT_DIR/$NAME.tar.gz"

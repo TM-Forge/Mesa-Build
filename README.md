@@ -1,0 +1,18 @@
+# Mesa-Build
+
+repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-protocols 1.49 สำหรับ TMOS/TM-Forge บน GitHub Actions เท่านั้น
+
+## asset ของ release
+
+- `mesa-linux-x64-mesa-26.3.2.tar.gz`
+- `mesa-linux-x64-mesa-26.3.2.tar.gz.sha256`
+
+ภายในมี `usr/` (Mesa stage), `configuration.txt` และ `libdrm/lib64/` สำหรับให้แอปที่ต้องใช้ เช่น TMB-Linux และ TMS-Linux ดึงไปประกอบ runtime
+
+## การ build
+
+ใช้ workflow `.github/workflows/build-release.yml` บน `ubuntu-24.04` ผ่าน `workflow_dispatch` หรือ push tag `v*`
+
+## สัญญาอนุญาต
+
+GPL-3.0-or-later ดูรายละเอียดได้ที่ [LICENSE](LICENSE)
