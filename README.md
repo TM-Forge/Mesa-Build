@@ -15,7 +15,7 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 ## การ build
 
-ใช้ workflow `.github/workflows/build-release.yml` บน `ubuntu-24.04` ผ่าน `workflow_dispatch` หรือ push tag `v*`
+ใช้ workflow `.github/workflows/build-release.yml` บน `ubuntu-24.04` ผ่าน `workflow_dispatch` (สั่ง build เอง)
 
 ## สัญญาอนุญาต
 
