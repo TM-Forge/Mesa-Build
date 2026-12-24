@@ -7,7 +7,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="${TMOS_BUILD_ROOT:-${RUNNER_TEMP:-/tmp}/tmforge-mesa-build}"
 JOBS="${JOBS:-$(nproc)}"
 
-MESA_TAG="${MESA_TAG:-mesa-26.3.2}"
+CONFIG_FILE="${BUILD_CONFIG:-$REPO_ROOT/mesa-build.conf}"
+if [[ -f "$CONFIG_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$CONFIG_FILE"
+fi
+MESA_TAG="${MESA_TAG:?MESA_TAG is required in mesa-build.conf}"
 MESA_COMMIT="${MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
 LIBDRM_VERSION="${LIBDRM_VERSION:-2.4.134}"
 LIBDRM_TAG="${LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"

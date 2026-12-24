@@ -9,6 +9,10 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 ภายในมี `usr/` (Mesa stage), `configuration.txt` และ `libdrm/lib64/` สำหรับให้แอปที่ต้องใช้ เช่น TMB-Linux และ TMS-Linux ดึงไปประกอบ runtime
 
+## การตั้งค่าเวอร์ชัน
+
+แก้ `mesa-build.conf` เพื่อเปลี่ยนเวอร์ชันที่ build (`MESA_TAG`, `MESA_COMMIT`, `LIBDRM_VERSION`, `WAYLAND_PROTOCOLS_VERSION`)
+
 ## การ build
 
 ใช้ workflow `.github/workflows/build-release.yml` บน `ubuntu-24.04` ผ่าน `workflow_dispatch` หรือ push tag `v*`

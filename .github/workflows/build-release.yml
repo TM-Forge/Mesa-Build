@@ -50,9 +50,11 @@ jobs:
 
       - name: Read release version
         run: |
-          VERSION="$(tr -d '[:space:]' < APP_VERSION)"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
+          set -euo pipefail
+          source mesa-build.conf
+          [[ -n "${MESA_TAG:-}" ]] || { echo 'MESA_TAG missing in mesa-build.conf' >&2; exit 1; }
+          echo "VERSION=$MESA_TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$MESA_TAG" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
