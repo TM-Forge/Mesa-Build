@@ -4,6 +4,7 @@ set -euo pipefail
 
 OUT_DIR="${1:-dist}"
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 ROOT="${TMOS_BUILD_ROOT:-${RUNNER_TEMP:-/tmp}/tmforge-mesa-build}"
 JOBS="${JOBS:-$(nproc)}"
 
