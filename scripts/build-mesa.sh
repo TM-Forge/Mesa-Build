@@ -18,9 +18,28 @@ MESA_COMMIT="${MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
 LIBDRM_VERSION="${LIBDRM_VERSION:-2.4.134}"
 LIBDRM_TAG="${LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
 WAYLAND_PROTOCOLS_VERSION="${WAYLAND_PROTOCOLS_VERSION:-1.49}"
+FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
+LLVM_VERSION="${LLVM_VERSION:-22.1.8}"
+LIBDISPLAY_INFO_VERSION="${LIBDISPLAY_INFO_VERSION:-0.3.0}"
+LIBEDIT_VERSION="${LIBEDIT_VERSION:-3.1}"
 
 log() { printf 'build-mesa: %s\n' "$*" >&2; }
 die() { printf 'build-mesa: %s\n' "$*" >&2; exit 1; }
+
+check_fedora_package_version() {
+  local pkg=$1 expected=$2 actual
+  command -v rpm >/dev/null 2>&1 || return 0
+  actual="$(rpm -q --qf '%{VERSION}' "$pkg" 2>/dev/null)" || die "required Fedora package missing: $pkg"
+  [[ "$actual" == "$expected" ]] ||
+    die "$pkg version mismatch: expected $expected from mesa-build.conf, found $actual"
+}
+check_fedora_package_version llvm-devel "$LLVM_VERSION"
+check_fedora_package_version libdisplay-info "$LIBDISPLAY_INFO_VERSION"
+check_fedora_package_version libedit "$LIBEDIT_VERSION"
+actual_llvm="$(llvm-config --version 2>/dev/null || true)"
+[[ "$actual_llvm" == "$LLVM_VERSION" ]] ||
+  die "llvm-config version mismatch: expected $LLVM_VERSION, found ${actual_llvm:-missing}"
+log "using Fedora $FEDORA_RELEASE runtime libs: LLVM $LLVM_VERSION, libdisplay-info $LIBDISPLAY_INFO_VERSION, libedit $LIBEDIT_VERSION"
 
 NINJA_BIN="${NINJA:-ninja}"
 for tool in git make cc c++ meson "$NINJA_BIN" pkg-config; do

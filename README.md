@@ -13,11 +13,17 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 ## การตั้งค่าเวอร์ชัน
 
-แก้ `mesa-build.conf` เพื่อเปลี่ยนเวอร์ชันที่ build (`MESA_TAG`, `MESA_COMMIT`, `LIBDRM_VERSION`, `WAYLAND_PROTOCOLS_VERSION`)
+แก้ `mesa-build.conf` เพื่อเปลี่ยนเวอร์ชันที่ build:
+
+- `FEDORA_RELEASE` — Fedora container ที่ใช้ build และดึง runtime libs
+- `LLVM_VERSION` — เวอร์ชัน `llvm-devel`/`llvm-libs` ของ Fedora (ปัจจุบัน 22.1.8)
+- `LIBDISPLAY_INFO_VERSION` — เวอร์ชัน `libdisplay-info` (ปัจจุบัน 0.3.0)
+- `LIBEDIT_VERSION` — เวอร์ชัน `libedit` (ปัจจุบัน 3.1)
+- `MESA_TAG`, `MESA_COMMIT`, `LIBDRM_VERSION`, `WAYLAND_PROTOCOLS_VERSION`
 
 ## การ build
 
-ใช้ workflow `.github/workflows/build-release.yml` บน `ubuntu-24.04` ผ่าน `workflow_dispatch` (สั่ง build เอง)
+ใช้ workflow `.github/workflows/build-release.yml` ผ่าน `workflow_dispatch` โดย build Mesa ใน Fedora container (`fedora:${FEDORA_RELEASE}`) บน GitHub-hosted runner
 
 ## สัญญาอนุญาต
 
