@@ -147,24 +147,34 @@ bundle_runtime_soname() {
   log "bundled $soname from $src"
 }
 
-needed_libs="$(
-  find "$PKG/usr/lib64" \( -type f -o -type l \) -print |
-    while IFS= read -r lib; do
-      case "$lib" in
-        *.so|*.so.*) ;;
-        *) continue ;;
-      esac
-      readelf -d "$lib" 2>/dev/null |
-        sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' || true
-    done |
-    grep -E '^(libLLVM|libdisplay-info|libedit)\.so(\.|$)' |
-    sort -u
-)"
-[[ -n $needed_libs ]] || die 'Mesa build has no bundled runtime library requirements'
-while IFS= read -r soname; do
-  [[ -n $soname ]] || continue
-  bundle_runtime_soname "$soname"
-done <<<"$needed_libs"
+# Resolve transitively: LLVM itself needs libedit, and libedit can need other
+# libraries, so keep scanning the staged libs until no new runtime SONAME is
+# added.
+while :; do
+  needed_libs="$(
+    find "$PKG/usr/lib64" \( -type f -o -type l \) -print |
+      while IFS= read -r lib; do
+        case "$lib" in
+          *.so|*.so.*) ;;
+          *) continue ;;
+        esac
+        readelf -d "$lib" 2>/dev/null |
+          sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' || true
+      done |
+      grep -E '^(libLLVM|libdisplay-info|libedit)\.so(\.|$)' |
+      sort -u
+  )"
+  added=0
+  while IFS= read -r soname; do
+    [[ -n $soname ]] || continue
+    [[ -e "$PKG/usr/lib64/$soname" ]] && continue
+    bundle_runtime_soname "$soname"
+    added=1
+  done <<<"$needed_libs"
+  [[ $added -eq 0 ]] && break
+done
+[[ -e "$PKG/usr/lib64/libLLVM.so.18.1" && -e "$PKG/usr/lib64/libdisplay-info.so.1" ]] ||
+  die 'Mesa runtime dependency bundling is incomplete'
 
 tar -C "$OUT_DIR" -czf "$OUT_DIR/$NAME.tar.gz" "$NAME"
 ( cd "$OUT_DIR" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" )
