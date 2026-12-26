@@ -9,7 +9,7 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 ภายในมี `usr/` (Mesa stage), `configuration.txt` และ `libdrm/lib64/` สำหรับให้แอปที่ต้องใช้ เช่น TMB-Linux และ TMS-Linux ดึงไปประกอบ runtime
 
-`usr/lib64/` มี runtime libraries ที่ Mesa ต้องใช้ฝังมาให้ครบตาม build environment เช่น `libLLVM.so.*` และ `libdisplay-info.so.*` โดยเก็บเป็นไฟล์จริงตาม SONAME (ไม่เป็น symlink ที่ชี้ไปไฟล์นอก archive) เพื่อให้ bundle ทำงานได้เองบนเครื่องที่ไม่มี compatibility package เวอร์ชันเก่า
+`usr/lib64/` มี runtime libraries ที่ Mesa ต้องใช้ฝังมาให้ครบตาม build environment เช่น `libLLVM.so.*`, `libdisplay-info.so.*` และ `libedit.so.*` โดยเก็บเป็นไฟล์จริงตาม SONAME (ไม่เป็น symlink ที่ชี้ไปไฟล์นอก archive) เพื่อให้ bundle ทำงานได้เองบนเครื่องที่ไม่มี compatibility package เวอร์ชันเก่า
 
 ## การตั้งค่าเวอร์ชัน
 

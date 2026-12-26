@@ -157,7 +157,7 @@ needed_libs="$(
       readelf -d "$lib" 2>/dev/null |
         sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' || true
     done |
-    grep -E '^(libLLVM|libdisplay-info)\.so(\.|$)' |
+    grep -E '^(libLLVM|libdisplay-info|libedit)\.so(\.|$)' |
     sort -u
 )"
 [[ -n $needed_libs ]] || die 'Mesa build has no bundled runtime library requirements'
