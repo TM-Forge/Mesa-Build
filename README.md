@@ -9,14 +9,14 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 ภายในมี `usr/` (Mesa stage), `configuration.txt` และ `libdrm/lib64/` สำหรับให้แอปที่ต้องใช้ เช่น TMB-Linux และ TMS-Linux ดึงไปประกอบ runtime
 
-`usr/lib64/` มี runtime libraries ที่ Mesa ต้องใช้ฝังมาให้ครบตาม build environment เช่น `libLLVM.so.*` (build ด้วย LLVM 22.1.x ซึ่งเป็นเวอร์ชันล่าสุดที่ Mesa 26.3.2 รองรับ), `libdisplay-info.so.*`, `libedit.so.*`, `libbsd.so.*` และ `libz3.so.*` โดยเก็บเป็นไฟล์จริงตาม SONAME (ไม่เป็น symlink ที่ชี้ไปไฟล์นอก archive) เพื่อให้ bundle ทำงานได้เองบนเครื่องที่ไม่มี compatibility package เวอร์ชันเก่า
+`usr/lib64/` มี runtime libraries ที่ Mesa ต้องใช้ฝังมาให้ครบตาม build environment ของ Fedora (เช่น `libLLVM.so.23.1` จาก Fedora 45 LLVM 23.1.2, `libdisplay-info.so.3` 0.3.0, `libedit.so.0` 3.1) โดยเก็บเป็นไฟล์จริงตาม SONAME (ไม่เป็น symlink ที่ชี้ไปไฟล์นอก archive) เพื่อให้ bundle ทำงานได้เองบนเครื่องที่ไม่มี compatibility package เวอร์ชันเก่า
 
 ## การตั้งค่าเวอร์ชัน
 
 แก้ `mesa-build.conf` เพื่อเปลี่ยนเวอร์ชันที่ build:
 
-- `FEDORA_RELEASE` — Fedora container ที่ใช้ build และดึง runtime libs
-- `LLVM_VERSION` — เวอร์ชัน `llvm-devel`/`llvm-libs` ของ Fedora (ปัจจุบัน 22.1.8)
+- `FEDORA_RELEASE` — Fedora container ที่ใช้ build และดึง runtime libs (ปัจจุบัน 45)
+- `LLVM_VERSION` — เวอร์ชัน `llvm-devel`/`llvm-libs` ของ Fedora (ปัจจุบัน 23.1.2)
 - `LIBDISPLAY_INFO_VERSION` — เวอร์ชัน `libdisplay-info` (ปัจจุบัน 0.3.0)
 - `LIBEDIT_VERSION` — เวอร์ชัน `libedit` (ปัจจุบัน 3.1)
 - `MESA_TAG`, `MESA_COMMIT`, `LIBDRM_VERSION`, `WAYLAND_PROTOCOLS_VERSION`
