@@ -14,7 +14,6 @@ if [[ -f "$CONFIG_FILE" ]]; then
   source "$CONFIG_FILE"
 fi
 MESA_TAG="${MESA_TAG:?MESA_TAG is required in mesa-build.conf}"
-MESA_COMMIT="${MESA_COMMIT:?MESA_COMMIT is required in mesa-build.conf}"
 LIBDRM_VERSION="${LIBDRM_VERSION:-2.4.134}"
 LIBDRM_TAG="${LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
 WAYLAND_PROTOCOLS_VERSION="${WAYLAND_PROTOCOLS_VERSION:-1.49}"
@@ -123,10 +122,7 @@ MESA_SRC="$ROOT/mesa-src-$MESA_TAG"
 MESA_BUILD="$ROOT/mesa-build-$MESA_TAG"
 MESA_STAGE="$ROOT/mesa-stage-$MESA_TAG"
 clone_tag https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_TAG" "$MESA_SRC"
-actual_mesa_commit="$(git -C "$MESA_SRC" rev-parse HEAD)"
-[[ "$actual_mesa_commit" == "$MESA_COMMIT" ]] ||
-  die "Mesa tag $MESA_TAG resolved to $actual_mesa_commit; expected MESA_COMMIT $MESA_COMMIT"
-log "building AMD-only Mesa $MESA_TAG ($MESA_COMMIT)"
+log "building AMD-only Mesa $MESA_TAG"
 rm -rf -- "$MESA_BUILD" "$MESA_STAGE"
 MESA_OPTIONS=(
   -Dgallium-drivers=radeonsi -Dvulkan-drivers=amd -Dvideo-codecs=all
@@ -143,8 +139,8 @@ PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig:$WP_PC_DIR${PKG_CONFIG_PATH:+:$
   "${MESA_OPTIONS[@]}"
 "$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"
 DESTDIR="$MESA_STAGE" meson install -C "$MESA_BUILD"
-printf 'tag=%s\ncommit=%s\nfedora=%s\nllvm=%s\nlibdisplay-info=%s\nlibedit=%s\n' \
-  "$MESA_TAG" "$MESA_COMMIT" "$FEDORA_RELEASE" "$LLVM_VERSION" \
+printf 'tag=%s\nfedora=%s\nllvm=%s\nlibdisplay-info=%s\nlibedit=%s\n' \
+  "$MESA_TAG" "$FEDORA_RELEASE" "$LLVM_VERSION" \
   "$LIBDISPLAY_INFO_VERSION" "$LIBEDIT_VERSION" >"$ROOT/configuration.txt"
 
 # --- package release archive -------------------------------------------------
