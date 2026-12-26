@@ -139,9 +139,7 @@ PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig:$WP_PC_DIR${PKG_CONFIG_PATH:+:$
   "${MESA_OPTIONS[@]}"
 "$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"
 DESTDIR="$MESA_STAGE" meson install -C "$MESA_BUILD"
-printf 'tag=%s\nfedora=%s\nllvm=%s\nlibdisplay-info=%s\nlibedit=%s\n' \
-  "$MESA_TAG" "$FEDORA_RELEASE" "$LLVM_VERSION" \
-  "$LIBDISPLAY_INFO_VERSION" "$LIBEDIT_VERSION" >"$ROOT/configuration.txt"
+printf 'tag=%s\n' "$MESA_TAG" >"$ROOT/configuration.txt"
 
 # --- package release archive -------------------------------------------------
 NAME="mesa-linux-x64-$MESA_TAG"
