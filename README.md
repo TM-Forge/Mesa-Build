@@ -15,11 +15,11 @@ repo สำหรับ build AMD-only Mesa 26.3.2 + libdrm 2.4.134 + wayland-pr
 
 แก้ `mesa-build.conf` เพื่อเปลี่ยนเวอร์ชันที่ build:
 
-- `FEDORA_RELEASE` — Fedora container ที่ใช้ build และดึง runtime libs (ปัจจุบัน 45)
-- `LLVM_VERSION` — เวอร์ชัน `llvm-devel`/`llvm-libs` ของ Fedora (ปัจจุบัน 23.1.2)
-- `LIBDISPLAY_INFO_VERSION` — เวอร์ชัน `libdisplay-info` (ปัจจุบัน 0.3.0)
-- `LIBEDIT_VERSION` — เวอร์ชัน `libedit` (ปัจจุบัน 3.1)
-- `MESA_TAG`, `MESA_COMMIT`, `LIBDRM_VERSION`, `WAYLAND_PROTOCOLS_VERSION`
+- `FEDORA_RELEASE` — Fedora container ที่ใช้ build และดึง runtime libs (ปัจจุบัน 45) ส่วนเวอร์ชัน `llvm-devel`/`libdisplay-info`/`libedit` สคริปต์ตรวจจากแพ็กเกจที่ติดตั้งใน Fedora release นี้เองตอน build (ไม่ต้องระบุใน `mesa-build.conf`) และบันทึกผลไว้ใน `configuration.txt`
+- `MESA_TAG` — tag ของ Mesa source ที่ใช้ build และเป็นชื่อ release asset
+- `MESA_COMMIT` — full commit SHA ของ `MESA_TAG` ใช้ตรวจว่า tag ที่ checkout ตรงกับ commit ที่ล็อกไว้ก่อน build (ถ้าไม่ตรงจะหยุดด้วย error) และเขียนลง `configuration.txt` คู่กับ tag
+- `LIBDRM_VERSION` — เวอร์ชัน libdrm ที่ build
+- `WAYLAND_PROTOCOLS_VERSION` — เวอร์ชัน wayland-protocols ที่ใช้ build
 
 ## การ build
 

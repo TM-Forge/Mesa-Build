@@ -14,31 +14,32 @@ if [[ -f "$CONFIG_FILE" ]]; then
   source "$CONFIG_FILE"
 fi
 MESA_TAG="${MESA_TAG:?MESA_TAG is required in mesa-build.conf}"
-MESA_COMMIT="${MESA_COMMIT:-959338a325b2ef29977b68cd67fd34df39a97093}"
+MESA_COMMIT="${MESA_COMMIT:?MESA_COMMIT is required in mesa-build.conf}"
 LIBDRM_VERSION="${LIBDRM_VERSION:-2.4.134}"
 LIBDRM_TAG="${LIBDRM_TAG:-libdrm-$LIBDRM_VERSION}"
 WAYLAND_PROTOCOLS_VERSION="${WAYLAND_PROTOCOLS_VERSION:-1.49}"
-FEDORA_RELEASE="${FEDORA_RELEASE:-44}"
-LLVM_VERSION="${LLVM_VERSION:-22.1.8}"
-LIBDISPLAY_INFO_VERSION="${LIBDISPLAY_INFO_VERSION:-0.3.0}"
-LIBEDIT_VERSION="${LIBEDIT_VERSION:-3.1}"
+FEDORA_RELEASE="${FEDORA_RELEASE:-45}"
 
 log() { printf 'build-mesa: %s\n' "$*" >&2; }
 die() { printf 'build-mesa: %s\n' "$*" >&2; exit 1; }
 
-check_fedora_package_version() {
-  local pkg=$1 expected=$2 actual
-  command -v rpm >/dev/null 2>&1 || return 0
-  actual="$(rpm -q --qf '%{VERSION}' "$pkg" 2>/dev/null)" || die "required Fedora package missing: $pkg"
-  [[ "$actual" == "$expected" ]] ||
-    die "$pkg version mismatch: expected $expected from mesa-build.conf, found $actual"
+# Detect the runtime library versions from the Fedora release selected by
+# FEDORA_RELEASE instead of pinning them in mesa-build.conf.
+command -v rpm >/dev/null 2>&1 || die "rpm is required to inspect Fedora $FEDORA_RELEASE package versions"
+fedora_package_version() {
+  local pkg=$1 actual
+  actual="$(rpm -q --qf '%{VERSION}' "$pkg" 2>/dev/null)" ||
+    die "required Fedora package missing: $pkg"
+  [[ -n "$actual" && "$actual" != "(none)" ]] ||
+    die "could not read version of Fedora package: $pkg"
+  printf '%s\n' "$actual"
 }
-check_fedora_package_version llvm-devel "$LLVM_VERSION"
-check_fedora_package_version libdisplay-info "$LIBDISPLAY_INFO_VERSION"
-check_fedora_package_version libedit "$LIBEDIT_VERSION"
+LLVM_VERSION="$(fedora_package_version llvm-devel)"
+LIBDISPLAY_INFO_VERSION="$(fedora_package_version libdisplay-info)"
+LIBEDIT_VERSION="$(fedora_package_version libedit)"
 actual_llvm="$(llvm-config --version 2>/dev/null || true)"
 [[ "$actual_llvm" == "$LLVM_VERSION" ]] ||
-  die "llvm-config version mismatch: expected $LLVM_VERSION, found ${actual_llvm:-missing}"
+  die "llvm-config version mismatch: llvm-devel is $LLVM_VERSION, llvm-config reports ${actual_llvm:-missing}"
 log "using Fedora $FEDORA_RELEASE runtime libs: LLVM $LLVM_VERSION, libdisplay-info $LIBDISPLAY_INFO_VERSION, libedit $LIBEDIT_VERSION"
 
 NINJA_BIN="${NINJA:-ninja}"
@@ -122,7 +123,10 @@ MESA_SRC="$ROOT/mesa-src-$MESA_TAG"
 MESA_BUILD="$ROOT/mesa-build-$MESA_TAG"
 MESA_STAGE="$ROOT/mesa-stage-$MESA_TAG"
 clone_tag https://gitlab.freedesktop.org/mesa/mesa.git "$MESA_TAG" "$MESA_SRC"
-log "building AMD-only Mesa $MESA_TAG"
+actual_mesa_commit="$(git -C "$MESA_SRC" rev-parse HEAD)"
+[[ "$actual_mesa_commit" == "$MESA_COMMIT" ]] ||
+  die "Mesa tag $MESA_TAG resolved to $actual_mesa_commit; expected MESA_COMMIT $MESA_COMMIT"
+log "building AMD-only Mesa $MESA_TAG ($MESA_COMMIT)"
 rm -rf -- "$MESA_BUILD" "$MESA_STAGE"
 MESA_OPTIONS=(
   -Dgallium-drivers=radeonsi -Dvulkan-drivers=amd -Dvideo-codecs=all
@@ -139,7 +143,9 @@ PKG_CONFIG_PATH="$LIBDRM_SDK/usr/lib64/pkgconfig:$WP_PC_DIR${PKG_CONFIG_PATH:+:$
   "${MESA_OPTIONS[@]}"
 "$NINJA_BIN" -C "$MESA_BUILD" -j"$JOBS"
 DESTDIR="$MESA_STAGE" meson install -C "$MESA_BUILD"
-printf 'tag=%s\ncommit=%s\n' "$MESA_TAG" "$MESA_COMMIT" >"$ROOT/configuration.txt"
+printf 'tag=%s\ncommit=%s\nfedora=%s\nllvm=%s\nlibdisplay-info=%s\nlibedit=%s\n' \
+  "$MESA_TAG" "$MESA_COMMIT" "$FEDORA_RELEASE" "$LLVM_VERSION" \
+  "$LIBDISPLAY_INFO_VERSION" "$LIBEDIT_VERSION" >"$ROOT/configuration.txt"
 
 # --- package release archive -------------------------------------------------
 NAME="mesa-linux-x64-$MESA_TAG"

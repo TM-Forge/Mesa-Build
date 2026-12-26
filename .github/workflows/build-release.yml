@@ -18,14 +18,9 @@ jobs:
         run: |
           set -euo pipefail
           source mesa-build.conf
-          for var in FEDORA_RELEASE LLVM_VERSION LIBDISPLAY_INFO_VERSION LIBEDIT_VERSION; do
-            [[ -n "${!var:-}" ]] || { echo "$var missing in mesa-build.conf" >&2; exit 1; }
-          done
+          [[ -n "${FEDORA_RELEASE:-}" ]] || { echo 'FEDORA_RELEASE missing in mesa-build.conf' >&2; exit 1; }
           docker run --rm \
             -e FEDORA_RELEASE="$FEDORA_RELEASE" \
-            -e LLVM_VERSION="$LLVM_VERSION" \
-            -e LIBDISPLAY_INFO_VERSION="$LIBDISPLAY_INFO_VERSION" \
-            -e LIBEDIT_VERSION="$LIBEDIT_VERSION" \
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace \
             "fedora:${FEDORA_RELEASE}" \
@@ -36,8 +31,8 @@ jobs:
                 ca-certificates openssl-devel libdrm-devel libva-devel \
                 elfutils-libelf-devel libunwind-devel zlib-ng-compat-devel \
                 libzstd-devel expat-devel libxml2-devel \
-                "llvm-devel-${LLVM_VERSION}" "clang-devel-${LLVM_VERSION}" "clang-${LLVM_VERSION}" \
-                "libdisplay-info-devel-${LIBDISPLAY_INFO_VERSION}" "libedit-${LIBEDIT_VERSION}" \
+                llvm-devel clang-devel clang \
+                libdisplay-info-devel libedit \
                 vulkan-loader-devel spirv-tools glslang libglvnd-devel \
                 wayland-devel wayland-protocols-devel \
                 libX11-devel libXext-devel libXfixes-devel libXrandr-devel libXxf86vm-devel \
