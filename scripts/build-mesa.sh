@@ -173,7 +173,8 @@ while :; do
   done <<<"$needed_libs"
   [[ $added -eq 0 ]] && break
 done
-[[ -e "$PKG/usr/lib64/libLLVM.so.18.1" && -e "$PKG/usr/lib64/libdisplay-info.so.1" ]] ||
+compgen -G "$PKG/usr/lib64/libLLVM.so.*" >/dev/null &&
+  compgen -G "$PKG/usr/lib64/libdisplay-info.so.*" >/dev/null ||
   die 'Mesa runtime dependency bundling is incomplete'
 
 tar -C "$OUT_DIR" -czf "$OUT_DIR/$NAME.tar.gz" "$NAME"
