@@ -161,7 +161,7 @@ while :; do
         readelf -d "$lib" 2>/dev/null |
           sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' || true
       done |
-      grep -E '^(libLLVM|libdisplay-info|libedit)\.so(\.|$)' |
+      grep -E '^(libLLVM|libdisplay-info|libedit|libbsd|libmd)\.so(\.|$)' |
       sort -u
   )"
   added=0
