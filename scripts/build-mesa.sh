@@ -130,10 +130,41 @@ mkdir -p "$PKG" "$PKG/libdrm/lib64"
 cp -a "$MESA_STAGE/usr" "$PKG/usr"
 cp -a "$ROOT/configuration.txt" "$PKG/configuration.txt"
 cp -a "$LIBDRM_PAYLOAD/usr/lib64"/libdrm*.so* "$PKG/libdrm/lib64/"
-for lib in /usr/lib/x86_64-linux-gnu/libLLVM-*.so*; do
-  [[ -e $lib || -L $lib ]] || continue
-  cp -a -- "$lib" "$PKG/usr/lib64/"
-done
+# Bundle the runtime libraries Mesa links against that are not part of the
+# base system, using the exact versions from this build environment (latest
+# compatible LLVM/libdisplay-info available on the build image). Resolve each
+# SONAME to its real file and store it under that SONAME name; this avoids
+# dangling symlinks and makes the release self-contained on newer Fedora hosts.
+bundle_runtime_soname() {
+  local soname=$1 src
+  src="$(ldconfig -p 2>/dev/null | awk -v s="$soname" '$1 == s { print $NF; exit }')"
+  if [[ -z $src || ! -e $src ]]; then
+    src="$(find /usr/lib/x86_64-linux-gnu /usr/lib64 -maxdepth 1 \
+      \( -name "$soname" -o -name "$soname.*" \) -print -quit 2>/dev/null || true)"
+  fi
+  [[ -n $src && -e $src ]] || die "runtime dependency not found for packaging: $soname"
+  cp -L -- "$src" "$PKG/usr/lib64/$soname"
+  log "bundled $soname from $src"
+}
+
+needed_libs="$(
+  find "$PKG/usr/lib64" \( -type f -o -type l \) -print |
+    while IFS= read -r lib; do
+      case "$lib" in
+        *.so|*.so.*) ;;
+        *) continue ;;
+      esac
+      readelf -d "$lib" 2>/dev/null |
+        sed -n 's/.*Shared library: \[\(.*\)\]/\1/p' || true
+    done |
+    grep -E '^(libLLVM|libdisplay-info)\.so(\.|$)' |
+    sort -u
+)"
+[[ -n $needed_libs ]] || die 'Mesa build has no bundled runtime library requirements'
+while IFS= read -r soname; do
+  [[ -n $soname ]] || continue
+  bundle_runtime_soname "$soname"
+done <<<"$needed_libs"
 
 tar -C "$OUT_DIR" -czf "$OUT_DIR/$NAME.tar.gz" "$NAME"
 ( cd "$OUT_DIR" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" )

@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git curl ca-certificates build-essential pkg-config ninja-build \
+            git curl ca-certificates build-essential binutils pkg-config ninja-build \
             python3 python3-pip python3-mako python3-yaml \
             bison flex libssl-dev libdrm-dev libva-dev libelf-dev libunwind-dev \
             zlib1g-dev libzstd-dev libexpat1-dev libxml2-dev llvm-dev libclang-dev \
